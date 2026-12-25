@@ -241,5 +241,12 @@ private fun PanelScreen(
     }
 }
 
-private fun parseNumber(value: String): Double? =
-    value.trim().replace(".", "").replace(",", ".").toDoubleOrNull()
+private fun parseNumber(value: String): Double? {
+    val raw = value.trim().replace(" ", "")
+    if (raw.isBlank()) return null
+    val normalized = when {
+        raw.contains(",") -> raw.replace(".", "").replace(",", ".")
+        else -> raw
+    }
+    return normalized.toDoubleOrNull()
+}
