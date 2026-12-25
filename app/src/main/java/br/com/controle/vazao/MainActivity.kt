@@ -1,0 +1,245 @@
+package br.com.controle.vazao
+
+import android.content.Context
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import org.json.JSONArray
+import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+private data class Meter(val name: String, var previous: String = "0,00", var current: String = "", var previousDate: String = "—")
+private data class Panel(val title: String, val subtitle: String, val color: Color, val meters: List<String>)
+
+private val panels = listOf(
+    Panel("Alta Vazão", "B-14", Color(0xFF079B43), listOf("B-14")),
+    Panel("Moto-bomba 1", "Filtro 1", Color(0xFF0875D1), listOf("B-15-1", "B-15-2", "B-16-1", "B-16-2")),
+    Panel("Moto-bomba 2", "Filtro 2", Color(0xFFF47700), listOf("B-17-1", "B-17-2", "B-18-1", "B-18-2")),
+    Panel("Média Vazão", "B-86", Color(0xFF673AB7), listOf("B-86-1", "B-86-2"))
+)
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent { MaterialTheme { VazaoApp(this) } }
+    }
+}
+
+@Composable
+private fun VazaoApp(context: Context) {
+    var selected by remember { mutableStateOf<Int?>(null) }
+    var showHistory by remember { mutableStateOf(false) }
+    var showSettings by remember { mutableStateOf(false) }
+    val prefs = remember { context.getSharedPreferences("controle_vazao", Context.MODE_PRIVATE) }
+    val history = remember { mutableStateListOf<JSONObject>().also { list ->
+        val raw = prefs.getString("history", "[]") ?: "[]"
+        runCatching { JSONArray(raw).let { arr -> for (i in 0 until arr.length()) list.add(arr.getJSONObject(i)) } }
+    } }
+    val panel = selected?.let { panels[it] }
+
+    Surface(color = Color(0xFFEAF3FC), modifier = Modifier.fillMaxSize()) {
+        if (panel == null) {
+            Column(Modifier.fillMaxSize().background(Color(0xFFEAF3FC)).padding(16.dp)) {
+                Row(
+                    Modifier.fillMaxWidth().background(Color(0xFF064B98), RoundedCornerShape(22.dp)).padding(18.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("💧", fontSize = 34.sp)
+                    Spacer(Modifier.width(12.dp))
+                    Text("Controle de Vazão", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    IconButton(onClick = { showSettings = true }) { Icon(Icons.Default.Settings, null, tint = Color.White) }
+                }
+                Spacer(Modifier.height(18.dp))
+                Text("Selecione um painel", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color(0xFF12345A))
+                Spacer(Modifier.height(12.dp))
+                panels.forEachIndexed { index, item ->
+                    Card(
+                        onClick = { selected = index },
+                        colors = CardDefaults.cardColors(containerColor = item.color),
+                        shape = RoundedCornerShape(18.dp),
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 7.dp)
+                    ) {
+                        Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.BarChart, null, tint = Color.White, modifier = Modifier.size(34.dp))
+                            Spacer(Modifier.width(16.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(item.title, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                                Text(item.subtitle, color = Color.White.copy(alpha = .9f), fontSize = 15.sp)
+                            }
+                            Text("›", color = Color.White, fontSize = 34.sp)
+                        }
+                    }
+                }
+                Spacer(Modifier.weight(1f))
+                Text("Controle individual de registradoras", color = Color(0xFF365A80), fontSize = 14.sp)
+            }
+        } else {
+            PanelScreen(
+                panel = panel,
+                history = history,
+                onBack = { selected = null },
+                onSave = { date, values ->
+                    val record = JSONObject().put("panel", panel.title).put("date", date).put("values", JSONObject(values))
+                    history.add(0, record)
+                    prefs.edit().putString("history", JSONArray(history).toString()).apply()
+                },
+                onHistory = { showHistory = true }
+            )
+        }
+    }
+
+    if (showHistory && panel != null) {
+        AlertDialog(
+            onDismissRequest = { showHistory = false },
+            title = { Text("Histórico — ${panel.title}") },
+            text = {
+                val records = history.filter { it.optString("panel") == panel.title }
+                if (records.isEmpty()) Text("Nenhuma leitura salva neste aparelho.")
+                else LazyColumn(Modifier.heightIn(max = 420.dp)) {
+                    items(records) { record ->
+                        Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                            Text(record.optString("date"), fontWeight = FontWeight.Bold, color = panel.color)
+                            val values = record.optJSONObject("values")
+                            panel.meters.forEach { meter ->
+                                val v = values?.optString(meter, "") ?: ""
+                                Text("$meter  •  $v")
+                            }
+                            HorizontalDivider()
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showHistory = false }) { Text("Fechar") } }
+        )
+    }
+
+    if (showSettings) {
+        AlertDialog(
+            onDismissRequest = { showSettings = false },
+            title = { Text("Configurações") },
+            text = { Text("A integração com o Google Sheets será configurada na próxima etapa. As leituras desta versão inicial ficam salvas neste aparelho.") },
+            confirmButton = { TextButton(onClick = { showSettings = false }) { Text("Entendi") } }
+        )
+    }
+}
+
+@Composable
+private fun PanelScreen(
+    panel: Panel,
+    history: List<JSONObject>,
+    onBack: () -> Unit,
+    onSave: (String, Map<String, String>) -> Unit,
+    onHistory: () -> Unit
+) {
+    val latestByMeter = remember(history, panel) {
+        panel.meters.associateWith { meter ->
+            history.firstOrNull { it.optString("panel") == panel.title && it.optJSONObject("values")?.has(meter) == true }
+        }
+    }
+    val meters = remember(panel) {
+        panel.meters.map { name ->
+            val record = latestByMeter[name]
+            Meter(name, record?.optJSONObject("values")?.optString(name, "0,00") ?: "0,00", "", record?.optString("date", "—") ?: "—")
+        }.toMutableStateList()
+    }
+    var currentDate by remember { mutableStateOf(SimpleDateFormat("dd/MM/yyyy", Locale("pt", "BR")).format(Date())) }
+    val total = meters.sumOf { (parseNumber(it.current) ?: parseNumber(it.previous) ?: 0.0) - (parseNumber(it.previous) ?: 0.0) }
+    val fmt = remember { java.text.DecimalFormat("#,##0.00", java.text.DecimalFormatSymbols(Locale("pt", "BR"))) }
+
+    Column(Modifier.fillMaxSize().padding(14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, null, tint = Color(0xFF064B98)) }
+            Column(Modifier.weight(1f)) {
+                Text(panel.title, fontSize = 23.sp, fontWeight = FontWeight.Bold, color = panel.color)
+                Text(panel.subtitle, color = Color.DarkGray)
+            }
+            IconButton(onClick = onHistory) { Icon(Icons.Default.History, "Histórico", tint = panel.color) }
+        }
+        Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(16.dp)) {
+            Column(Modifier.padding(14.dp)) {
+                Text("Data anterior: ${meters.map { it.previousDate }.filter { it != "—" }.maxOrNull() ?: "—"}", fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = currentDate, onValueChange = { currentDate = it },
+                    label = { Text("Data atual") }, placeholder = { Text("dd/mm/aaaa") },
+                    modifier = Modifier.fillMaxWidth(), singleLine = true
+                )
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(meters) { meter ->
+                val idx = meters.indexOf(meter)
+                Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(14.dp)) {
+                    Column(Modifier.padding(12.dp)) {
+                        Text(meter.name, color = panel.color, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                        Text("Registradora anterior • ${meter.previous}  |  Data: ${meter.previousDate}", fontSize = 13.sp, color = Color.DarkGray)
+                        OutlinedTextField(
+                            value = meter.current,
+                            onValueChange = { meters[idx] = meter.copy(current = it) },
+                            label = { Text("Registradora atual") },
+                            placeholder = { Text("Digite a leitura") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true
+                        )
+                        val diff = (parseNumber(meter.current) ?: parseNumber(meter.previous) ?: 0.0) - (parseNumber(meter.previous) ?: 0.0)
+                        Text("Diferença: ${fmt.format(diff)}", color = panel.color, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+        }
+        Card(colors = CardDefaults.cardColors(containerColor = panel.color.copy(alpha = .16f)), shape = RoundedCornerShape(16.dp)) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("TOTAL FILTRADO", fontWeight = FontWeight.Bold, color = Color(0xFF12345A))
+                Text(fmt.format(total), fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF071B35))
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = {
+                val values = meters.associate { it.name to (it.current.ifBlank { it.previous }) }
+                onSave(currentDate, values)
+                meters.indices.forEach { i ->
+                    val value = meters[i].current.ifBlank { meters[i].previous }
+                    meters[i] = meters[i].copy(previous = value, current = "", previousDate = currentDate)
+                }
+            }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF079B43))) {
+                Icon(Icons.Default.Save, null); Spacer(Modifier.width(5.dp)); Text("Salvar")
+            }
+            OutlinedButton(onClick = onHistory, modifier = Modifier.weight(1f)) {
+                Icon(Icons.Default.Search, null); Spacer(Modifier.width(5.dp)); Text("Consultar")
+            }
+        }
+        TextButton(onClick = { meters.indices.forEach { i -> meters[i] = meters[i].copy(current = "") } }, modifier = Modifier.align(Alignment.End)) {
+            Text("Limpar campos")
+        }
+    }
+}
+
+private fun parseNumber(value: String): Double? =
+    value.trim().replace(".", "").replace(",", ".").toDoubleOrNull()
