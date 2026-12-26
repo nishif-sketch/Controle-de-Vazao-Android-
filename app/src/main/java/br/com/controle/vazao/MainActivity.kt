@@ -237,7 +237,8 @@ private fun PanelScreen(
 
     Column(
         Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
     ) {
         Row(
             Modifier.fillMaxWidth(),
@@ -254,7 +255,7 @@ private fun PanelScreen(
         }
         Card(
             modifier = Modifier.fillMaxWidth().widthIn(max = 560.dp),
-            colors = CardDefaults.cardColors(containerColor = Color.White),
+            colors = CardDefaults.cardColors(containerColor = panelTint(panel)),
             shape = RoundedCornerShape(16.dp)
         ) {
             Column(Modifier.fillMaxWidth().padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -290,7 +291,7 @@ private fun PanelScreen(
                 }
                 Card(
                     modifier = Modifier.fillMaxWidth().widthIn(max = 520.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    colors = CardDefaults.cardColors(containerColor = panelTint(panel)),
                     shape = RoundedCornerShape(14.dp)
                 ) {
                     Column(Modifier.fillMaxWidth().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -416,6 +417,13 @@ private fun saveToSheets(panel: String, date: String, values: Map<String, String
     check(result.optBoolean("sucesso")) {
         result.optString("erro", "Não foi possível salvar a leitura.")
     }
+}
+
+private fun panelTint(panel: Panel): Color = when (panel.title) {
+    "Alta Vazão" -> Color(0xFFD7EAFE)
+    "Moto-bomba 1" -> Color(0xFFCFF2D2)
+    "Moto-bomba 2" -> Color(0xFFFFDDBA)
+    else -> Color(0xFFE3D9FF)
 }
 
 private fun homeCardColor(index: Int): Color = when (index) {
