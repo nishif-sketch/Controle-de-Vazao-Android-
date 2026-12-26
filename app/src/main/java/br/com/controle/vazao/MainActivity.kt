@@ -189,7 +189,7 @@ private fun VazaoApp(context: Context) {
                 else LazyColumn(Modifier.heightIn(max = 420.dp)) {
                     items(records) { record ->
                         Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-                            Text(record.optString("date"), fontWeight = FontWeight.Bold, color = panel.color)
+                            Text(displaySheetDate(record.optString("date")), fontWeight = FontWeight.Bold, color = panel.color)
                             val values = record.optJSONObject("values")
                             panel.meters.forEach { meter -> Text("$meter  •  ${values?.optString(meter, "") ?: ""}") }
                             HorizontalDivider()
@@ -231,7 +231,7 @@ private fun PanelScreen(
         panel.meters.map { name ->
             val record = latestByMeter[name]
             Meter(name, record?.optJSONObject("values")?.optString(name, "0,00") ?: "0,00", "",
-                record?.optString("date", "—") ?: "—")
+                record?.optString("date", "—")?.let { displaySheetDate(it) } ?: "—")
         }.toMutableStateList()
     }
     var currentDate by remember { mutableStateOf(SimpleDateFormat("dd/MM/yyyy", Locale("pt", "BR")).format(Date())) }
@@ -456,6 +456,19 @@ private fun normalizeSheetLabel(value: String): String =
         .replace("\\p{Mn}+".toRegex(), "")
         .replace("[^A-Za-z0-9]+".toRegex(), "")
         .lowercase(Locale.ROOT)
+
+private fun displaySheetDate(value: String): String {
+    val formats = listOf("dd/MM/yyyy", "d/M/yyyy", "yyyy-MM-dd", "dd-MM-yyyy")
+    for (pattern in formats) {
+        val parsed = runCatching {
+            SimpleDateFormat(pattern, Locale("pt", "BR")).apply { isLenient = false }.parse(value.trim())
+        }.getOrNull()
+        if (parsed != null) {
+            return SimpleDateFormat("dd/MM/yyyy", Locale("pt", "BR")).format(parsed)
+        }
+    }
+    return value
+}
 
 private fun parseSheetDate(value: String): Long {
     val formats = listOf("dd/MM/yyyy", "d/M/yyyy", "yyyy-MM-dd", "dd-MM-yyyy")
