@@ -95,7 +95,7 @@ private fun VazaoApp(context: Context) {
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text("💧", fontSize = 38.sp)
-                    Text("Controle de Vazão", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                    Text("Registradoras", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
                     IconButton(onClick = { showSettings = true }) {
                         Icon(Icons.Default.Settings, null, tint = Color.White)
                     }
