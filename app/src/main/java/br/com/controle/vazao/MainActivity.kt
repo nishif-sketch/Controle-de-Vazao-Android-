@@ -87,7 +87,8 @@ private fun VazaoApp(context: Context) {
         if (panel == null) {
             Column(
                 Modifier.fillMaxSize().background(Color(0xFFEAF3FC)).padding(16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
             ) {
                 Column(
                     Modifier.fillMaxWidth().background(Color(0xFF064B98), RoundedCornerShape(22.dp)).padding(20.dp),
@@ -107,7 +108,7 @@ private fun VazaoApp(context: Context) {
                         val item = panels[index]
                         Card(
                             onClick = { selected = index },
-                            colors = CardDefaults.cardColors(containerColor = item.color),
+                            colors = CardDefaults.cardColors(containerColor = homeCardColor(index)),
                             shape = RoundedCornerShape(18.dp),
                             modifier = Modifier.weight(1f).height(154.dp)
                         ) {
@@ -116,11 +117,11 @@ private fun VazaoApp(context: Context) {
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.Center
                             ) {
-                                Icon(Icons.Default.BarChart, null, tint = Color.White, modifier = Modifier.size(38.dp))
+                                Icon(Icons.Default.BarChart, null, tint = Color(0xFF064B98), modifier = Modifier.size(38.dp))
                                 Spacer(Modifier.height(8.dp))
-                                Text(item.title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold,
+                                Text(item.title, color = Color(0xFF082B55), fontSize = 17.sp, fontWeight = FontWeight.Bold,
                                     textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                                Text(item.subtitle, color = Color.White.copy(alpha = .95f), fontSize = 13.sp,
+                                Text(item.subtitle, color = Color(0xFF23496F), fontSize = 13.sp,
                                     textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                             }
                         }
@@ -151,7 +152,7 @@ private fun VazaoApp(context: Context) {
                         }
                     }
                 }
-                Spacer(Modifier.weight(1f))
+                Spacer(Modifier.height(18.dp))
                 Text(syncMessage, color = Color(0xFF365A80), fontSize = 13.sp,
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             }
@@ -270,7 +271,7 @@ private fun PanelScreen(
         Spacer(Modifier.height(10.dp))
         LazyColumn(
             Modifier.weight(1f).fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             items(meters) { meter ->
@@ -415,6 +416,13 @@ private fun saveToSheets(panel: String, date: String, values: Map<String, String
     check(result.optBoolean("sucesso")) {
         result.optString("erro", "Não foi possível salvar a leitura.")
     }
+}
+
+private fun homeCardColor(index: Int): Color = when (index) {
+    0 -> Color(0xFFD7EAFE)
+    1 -> Color(0xFFCFF2D2)
+    2 -> Color(0xFFFFDDBA)
+    else -> Color(0xFFE3D9FF)
 }
 
 private fun parseNumber(value: String): Double? {
