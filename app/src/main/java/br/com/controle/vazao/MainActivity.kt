@@ -252,7 +252,7 @@ private fun PanelScreen(
             IconButton(onClick = onHistory) { Icon(Icons.Default.History, "Histórico", tint = panel.color) }
         }
         Card(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().widthIn(max = 560.dp),
             colors = CardDefaults.cardColors(containerColor = Color.White),
             shape = RoundedCornerShape(16.dp)
         ) {
@@ -263,7 +263,7 @@ private fun PanelScreen(
                 OutlinedTextField(
                     value = currentDate, onValueChange = { currentDate = it },
                     label = { Text("Data atual") }, placeholder = { Text("dd/mm/aaaa") },
-                    modifier = Modifier.fillMaxWidth(), singleLine = true
+                    modifier = Modifier.fillMaxWidth().widthIn(max = 440.dp), singleLine = true
                 )
             }
         }
@@ -288,7 +288,7 @@ private fun PanelScreen(
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                 }
                 Card(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().widthIn(max = 520.dp),
                     colors = CardDefaults.cardColors(containerColor = Color.White),
                     shape = RoundedCornerShape(14.dp)
                 ) {
@@ -304,7 +304,7 @@ private fun PanelScreen(
                             label = { Text("Registradora atual") },
                             placeholder = { Text("Digite a leitura") },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            modifier = Modifier.fillMaxWidth(), singleLine = true
+                            modifier = Modifier.fillMaxWidth().widthIn(max = 440.dp), singleLine = true
                         )
                         val diff = (parseNumber(meter.current) ?: parseNumber(meter.previous) ?: 0.0) - (parseNumber(meter.previous) ?: 0.0)
                         Text("Diferença: ${fmt.format(diff)}", color = panel.color, fontWeight = FontWeight.SemiBold,
@@ -314,7 +314,7 @@ private fun PanelScreen(
             }
         }
         Card(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().widthIn(max = 560.dp),
             colors = CardDefaults.cardColors(containerColor = panel.color.copy(alpha = .16f)),
             shape = RoundedCornerShape(16.dp)
         ) {
@@ -324,7 +324,7 @@ private fun PanelScreen(
             }
         }
         Spacer(Modifier.height(8.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().widthIn(max = 560.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
                 onClick = {
                     val values = meters.associate { it.name to it.current }
