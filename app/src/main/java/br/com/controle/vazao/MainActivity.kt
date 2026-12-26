@@ -123,7 +123,7 @@ private fun VazaoApp(context: Context) {
                     scope.launch {
                         saving = true
                         runCatching {
-                            withContext(Dispatchers.IO) { saveToSheets(panel.sheet, date, values) }
+                            withContext(Dispatchers.IO) { saveToSheets(panel.title, date, values) }
                             val record = JSONObject().put("panel", panel.title).put("date", date).put("values", JSONObject(values))
                             history.add(0, record)
                             prefs.edit().putString("history", JSONArray(history).toString()).apply()
@@ -239,9 +239,9 @@ private fun PanelScreen(
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = {
-                val values = meters.associate { it.name to it.current.ifBlank { it.previous } }
+                val values = meters.associate { it.name to it.current }
                 onSave(currentDate, values)
-            }, enabled = !saving && meters.any { it.current.isNotBlank() },
+            }, enabled = !saving && meters.all { it.current.isNotBlank() },
                 modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF079B43))) {
                 Icon(Icons.Default.Save, null); Spacer(Modifier.width(5.dp)); Text(if (saving) "Salvando…" else "Salvar leitura")
             }
@@ -290,16 +290,37 @@ private fun readSheets(): List<JSONObject> {
     return records.sortedByDescending { it.optString("date") }
 }
 
-private fun saveToSheets(sheet: String, date: String, values: Map<String, String>) {
-    val payload = JSONObject().put("aba", sheet).put("data", date).put("leituras", JSONObject(values))
-    val query = "action=salvar&payload=" + URLEncoder.encode(payload.toString(), "UTF-8")
-    val connection = (URL("$SHEETS_URL?$query").openConnection() as HttpURLConnection).apply {
-        requestMethod = "GET"; connectTimeout = 20000; readTimeout = 20000
+private fun saveToSheets(panel: String, date: String, values: Map<String, String>) {
+    val payload = JSONObject()
+        .put("painel", panel)
+        .put("data", date)
+        .put("valores", JSONObject(values))
+
+    val connection = (URL(SHEETS_URL).openConnection() as HttpURLConnection).apply {
+        requestMethod = "POST"
+        doOutput = true
+        connectTimeout = 30000
+        readTimeout = 30000
+        setRequestProperty("Content-Type", "application/json; charset=utf-8")
+        setRequestProperty("Accept", "application/json")
+        instanceFollowRedirects = true
     }
-    val response = connection.inputStream.bufferedReader().use { it.readText() }
+
+    connection.outputStream.use { output ->
+        output.write(payload.toString().toByteArray(Charsets.UTF_8))
+    }
+
+    val responseCode = connection.responseCode
+    val stream = if (responseCode in 200..299) connection.inputStream else connection.errorStream
+    val response = stream?.bufferedReader()?.use { it.readText() } ?: ""
     connection.disconnect()
-    val result = JSONObject(response)
-    check(result.optBoolean("sucesso")) { result.optString("erro", "Não foi possível salvar") }
+
+    val result = runCatching { JSONObject(response) }
+        .getOrElse { throw IllegalStateException("Resposta inválida do Apps Script (HTTP $responseCode): $response") }
+
+    check(result.optBoolean("sucesso")) {
+        result.optString("erro", "Não foi possível salvar a leitura.")
+    }
 }
 
 private fun parseNumber(value: String): Double? {
