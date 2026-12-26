@@ -19,7 +19,6 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.WaterDrop
-import androidx.compose.material.icons.filled.PrecisionManufacturing
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -86,7 +85,7 @@ private fun VazaoApp(context: Context) {
     }
     val panel = selected?.let { panels[it] }
 
-    Surface(color = Color(0xFFEAF3FC), modifier = Modifier.fillMaxSize()) {
+    Surface(color = Color(0xFFEAF3FC), modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
         if (panel == null) {
             Column(
                 Modifier.fillMaxSize().background(Color(0xFFEAF3FC)).padding(16.dp),
@@ -379,8 +378,42 @@ private fun PanelScreen(
 private fun PanelIllustrationIcon(title: String, tint: Color, modifier: Modifier = Modifier) {
     when (title) {
         "Alta Vazão" -> Icon(Icons.Filled.Speed, contentDescription = "Medidor de vazão", tint = tint, modifier = modifier)
-        "Moto-bomba 1", "Moto-bomba 2" -> Icon(Icons.Filled.PrecisionManufacturing, contentDescription = "Motor e bomba", tint = tint, modifier = modifier)
+        "Moto-bomba 1", "Moto-bomba 2" -> PumpIllustration(tint, modifier)
         else -> Icon(Icons.Filled.WaterDrop, contentDescription = "Gota de água", tint = tint, modifier = modifier)
+    }
+}
+
+@Composable
+private fun PumpIllustration(tint: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val sx = size.width / 100f
+        val sy = size.height / 70f
+        fun p(x: Float, y: Float) = androidx.compose.ui.geometry.Offset(x * sx, y * sy)
+        val stroke = 4f * ((sx + sy) / 2f)
+        val bodyTop = 25f * sy
+        val bodyHeight = 25f * sy
+
+        // Motor elétrico horizontal, com aletas e tampa traseira
+        drawRoundRect(tint, p(8f, 25f), androidx.compose.ui.geometry.Size(42f * sx, bodyHeight),
+            androidx.compose.ui.geometry.CornerRadius(7f * sx, 7f * sy))
+        drawCircle(tint, 7f * sx, p(10f, 37.5f), style = androidx.compose.ui.graphics.drawscope.Stroke(stroke))
+        for (x in listOf(22f, 29f, 36f, 43f)) {
+            drawLine(tint, p(x, 27f), p(x, 48f), strokeWidth = stroke * .65f)
+        }
+        // Acoplamento e corpo da bomba centrífuga
+        drawRoundRect(tint, p(50f, 31f), androidx.compose.ui.geometry.Size(10f * sx, 13f * sy),
+            androidx.compose.ui.geometry.CornerRadius(2f * sx, 2f * sy))
+        drawCircle(tint, 15f * sx, p(73f, 37.5f), style = androidx.compose.ui.graphics.drawscope.Stroke(stroke))
+        drawCircle(tint, 5f * sx, p(73f, 37.5f))
+        // Boca de sucção, descarga e base de fixação
+        drawLine(tint, p(73f, 22f), p(73f, 10f), strokeWidth = stroke)
+        drawLine(tint, p(73f, 10f), p(88f, 10f), strokeWidth = stroke)
+        drawLine(tint, p(88f, 10f), p(88f, 17f), strokeWidth = stroke)
+        drawLine(tint, p(73f, 53f), p(73f, 60f), strokeWidth = stroke)
+        drawLine(tint, p(8f, 55f), p(88f, 55f), strokeWidth = stroke)
+        drawLine(tint, p(17f, 50f), p(17f, 55f), strokeWidth = stroke)
+        drawLine(tint, p(63f, 50f), p(63f, 55f), strokeWidth = stroke)
+        drawLine(tint, p(84f, 50f), p(84f, 55f), strokeWidth = stroke)
     }
 }
 
