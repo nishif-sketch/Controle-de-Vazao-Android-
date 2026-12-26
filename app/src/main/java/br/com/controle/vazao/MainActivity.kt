@@ -451,40 +451,71 @@ private fun MeterEntryCard(
     }
 }
 
+private fun normalizeSheetLabel(value: String): String =
+    java.text.Normalizer.normalize(value.trim(), java.text.Normalizer.Form.NFD)
+        .replace("\\p{Mn}+".toRegex(), "")
+        .replace("[^A-Za-z0-9]+".toRegex(), "")
+        .lowercase(Locale.ROOT)
+
+private fun parseSheetDate(value: String): Long {
+    val formats = listOf("dd/MM/yyyy", "d/M/yyyy", "yyyy-MM-dd", "dd-MM-yyyy")
+    for (pattern in formats) {
+        val parsed = runCatching {
+            SimpleDateFormat(pattern, Locale("pt", "BR")).apply { isLenient = false }.parse(value.trim())?.time
+        }.getOrNull()
+        if (parsed != null) return parsed
+    }
+    return 0L
+}
+
 private fun readSheets(): List<JSONObject> {
     val connection = (URL(SHEETS_URL).openConnection() as HttpURLConnection).apply {
-        requestMethod = "GET"; connectTimeout = 20000; readTimeout = 20000
+        requestMethod = "GET"
+        connectTimeout = 20000
+        readTimeout = 20000
+        setRequestProperty("Accept", "application/json")
     }
-    val response = connection.inputStream.bufferedReader().use { it.readText() }
+    val responseCode = connection.responseCode
+    val stream = if (responseCode in 200..299) connection.inputStream else connection.errorStream
+    val response = stream?.bufferedReader()?.use { it.readText() } ?: ""
     connection.disconnect()
+    check(responseCode in 200..299) { "Erro ao consultar planilha (HTTP $responseCode): $response" }
+
     val root = JSONObject(response)
     check(root.optBoolean("sucesso")) { root.optString("erro", "Resposta inválida da planilha") }
     val records = mutableListOf<JSONObject>()
     val tabs = root.optJSONArray("abas") ?: JSONArray()
     for (i in 0 until tabs.length()) {
-        val tab = tabs.getJSONObject(i)
-        val sheetName = tab.optString("nome")
-        val panel = panels.firstOrNull { it.sheet == sheetName } ?: continue
+        val tab = tabs.optJSONObject(i) ?: continue
+        val sheetName = normalizeSheetLabel(tab.optString("nome"))
+        val panel = panels.firstOrNull { normalizeSheetLabel(it.sheet) == sheetName } ?: continue
         val rows = tab.optJSONArray("dados") ?: continue
         if (rows.length() < 2) continue
-        val headers = rows.getJSONArray(0)
+
+        val headers = rows.optJSONArray(0) ?: continue
+        val headerIndexes = (0 until headers.length()).associateBy { normalizeSheetLabel(headers.optString(it)) }
+        val dateColumn = headerIndexes[normalizeSheetLabel("Data")] ?: 0
         val indexes = panel.meters.associateWith { meter ->
-            (0 until headers.length()).firstOrNull { headers.optString(it).trim() == meter } ?: -1
+            headerIndexes[normalizeSheetLabel(meter)] ?: -1
         }
+
         for (r in 1 until rows.length()) {
             val row = rows.optJSONArray(r) ?: continue
-            val date = row.optString(0).trim()
+            val date = row.optString(dateColumn).trim()
+            if (date.isBlank()) continue
             val values = JSONObject()
-            indexes.forEach { (meter, col) -> if (col >= 0 && col < row.length()) {
-                val v = row.optString(col).trim()
-                if (v.isNotBlank()) values.put(meter, v)
-            } }
-            if (date.isNotBlank() && values.length() > 0) {
+            indexes.forEach { (meter, col) ->
+                if (col >= 0 && col < row.length()) {
+                    val raw = row.optString(col).trim()
+                    if (raw.isNotBlank() && raw != "null") values.put(meter, raw)
+                }
+            }
+            if (values.length() > 0) {
                 records.add(JSONObject().put("panel", panel.title).put("date", date).put("values", values))
             }
         }
     }
-    return records.sortedByDescending { it.optString("date") }
+    return records.sortedByDescending { parseSheetDate(it.optString("date")) }
 }
 
 private fun saveToSheets(panel: String, date: String, values: Map<String, String>) {
