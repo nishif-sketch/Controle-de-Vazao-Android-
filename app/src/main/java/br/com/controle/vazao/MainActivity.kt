@@ -17,6 +17,9 @@ import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.WaterDrop
+import androidx.compose.material.icons.filled.PrecisionManufacturing
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -117,7 +120,7 @@ private fun VazaoApp(context: Context) {
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.Center
                             ) {
-                                Icon(Icons.Default.BarChart, null, tint = Color(0xFF064B98), modifier = Modifier.size(38.dp))
+                                PanelIllustrationIcon(item.title, Color(0xFF064B98), Modifier.size(62.dp))
                                 Spacer(Modifier.height(8.dp))
                                 Text(item.title, color = Color(0xFF082B55), fontSize = 17.sp, fontWeight = FontWeight.Bold,
                                     textAlign = androidx.compose.ui.text.style.TextAlign.Center)
@@ -142,7 +145,7 @@ private fun VazaoApp(context: Context) {
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.Center
                             ) {
-                                Icon(Icons.Default.BarChart, null, tint = Color.White, modifier = Modifier.size(38.dp))
+                                PanelIllustrationIcon(item.title, Color(0xFF064B98), Modifier.size(62.dp))
                                 Spacer(Modifier.height(8.dp))
                                 Text(item.title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold,
                                     textAlign = androidx.compose.ui.text.style.TextAlign.Center)
@@ -258,6 +261,25 @@ private fun PanelScreen(
             colors = CardDefaults.cardColors(containerColor = panelTint(panel)),
             shape = RoundedCornerShape(16.dp)
         ) {
+            Row(
+                Modifier.fillMaxWidth().padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
+            ) {
+                PanelIllustrationIcon(panel.title, Color(0xFF064B98), Modifier.size(62.dp))
+                Spacer(Modifier.width(14.dp))
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(panel.title, color = Color(0xFF082B55), fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    Text(panel.subtitle, color = Color(0xFF23496F), fontSize = 14.sp)
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Card(
+            modifier = Modifier.fillMaxWidth().widthIn(max = 560.dp),
+            colors = CardDefaults.cardColors(containerColor = panelTint(panel)),
+            shape = RoundedCornerShape(16.dp)
+        ) {
             Column(Modifier.fillMaxWidth().padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("Data anterior: ${meters.map { it.previousDate }.filter { it != "—" }.maxOrNull() ?: "—"}",
                     fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
@@ -275,43 +297,45 @@ private fun PanelScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            items(meters) { meter ->
-                val idx = meters.indexOf(meter)
-                val pumpHeading = when (meter.name) {
-                    "B-15-1" -> "Bomba 15"
-                    "B-16-1" -> "Bomba 16"
-                    "B-17-1" -> "Bomba 17"
-                    "B-18-1" -> "Bomba 18"
-                    else -> null
-                }
-                if (pumpHeading != null) {
-                    Text(pumpHeading, color = panel.color, fontWeight = FontWeight.Bold, fontSize = 18.sp,
-                        modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                }
-                Card(
-                    modifier = Modifier.fillMaxWidth().widthIn(max = 520.dp),
-                    colors = CardDefaults.cardColors(containerColor = panelTint(panel)),
-                    shape = RoundedCornerShape(14.dp)
-                ) {
-                    Column(Modifier.fillMaxWidth().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(meter.name, color = panel.color, fontWeight = FontWeight.Bold, fontSize = 18.sp,
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                        Text("Última registradora: ${meter.previous}  |  Data: ${meter.previousDate}",
-                            fontSize = 13.sp, color = Color.DarkGray,
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                        OutlinedTextField(
-                            value = meter.current,
-                            onValueChange = { meters[idx] = meter.copy(current = it) },
-                            label = { Text("Registradora atual") },
-                            placeholder = { Text("Digite a leitura") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            modifier = Modifier.fillMaxWidth().widthIn(max = 440.dp), singleLine = true
-                        )
-                        val diff = (parseNumber(meter.current) ?: parseNumber(meter.previous) ?: 0.0) - (parseNumber(meter.previous) ?: 0.0)
-                        Text("Diferença: ${fmt.format(diff)}", color = panel.color, fontWeight = FontWeight.SemiBold,
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            if (panel.title == "Moto-bomba 1" || panel.title == "Moto-bomba 2") {
+                items(meters.chunked(2)) { pair ->
+                    Card(
+                        modifier = Modifier.fillMaxWidth().widthIn(max = 560.dp),
+                        colors = CardDefaults.cardColors(containerColor = panelTint(panel)),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Column(Modifier.fillMaxWidth().padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            val pumpNumber = pair.firstOrNull()?.name?.substringAfter("-")?.substringBefore("-") ?: ""
+                            Text("Bomba $pumpNumber", color = panel.color, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                pair.forEach { meter ->
+                                    MeterEntryCard(
+                                        meter = meter,
+                                        panel = panel,
+                                        fmt = fmt,
+                                        modifier = Modifier.weight(1f),
+                                        onCurrentChange = { updated -> 
+                                            val index = meters.indexOfFirst { it.name == meter.name }
+                                            if (index >= 0) meters[index] = meters[index].copy(current = updated)
+                                        }
+                                    )
+                                }
+                            }
+                        }
                     }
+                }
+            } else {
+                items(meters) { meter ->
+                    MeterEntryCard(
+                        meter = meter,
+                        panel = panel,
+                        fmt = fmt,
+                        modifier = Modifier.fillMaxWidth().widthIn(max = 520.dp),
+                        onCurrentChange = { updated ->
+                            val index = meters.indexOfFirst { it.name == meter.name }
+                            if (index >= 0) meters[index] = meters[index].copy(current = updated)
+                        }
+                    )
                 }
             }
         }
@@ -347,6 +371,49 @@ private fun PanelScreen(
             onClick = { meters.indices.forEach { i -> meters[i] = meters[i].copy(current = "") } },
             modifier = Modifier.align(Alignment.CenterHorizontally)
         ) { Text("Limpar campos") }
+    }
+}
+
+
+@Composable
+private fun PanelIllustrationIcon(title: String, tint: Color, modifier: Modifier = Modifier) {
+    when (title) {
+        "Alta Vazão" -> Icon(Icons.Filled.Speed, contentDescription = "Medidor de vazão", tint = tint, modifier = modifier)
+        "Moto-bomba 1", "Moto-bomba 2" -> Icon(Icons.Filled.PrecisionManufacturing, contentDescription = "Motor e bomba", tint = tint, modifier = modifier)
+        else -> Icon(Icons.Filled.WaterDrop, contentDescription = "Gota de água", tint = tint, modifier = modifier)
+    }
+}
+
+@Composable
+private fun MeterEntryCard(
+    meter: Meter,
+    panel: Panel,
+    fmt: java.text.DecimalFormat,
+    modifier: Modifier = Modifier,
+    onCurrentChange: (String) -> Unit
+) {
+    val diff = (parseNumber(meter.current) ?: parseNumber(meter.previous) ?: 0.0) -
+        (parseNumber(meter.previous) ?: 0.0)
+    Card(
+        modifier = modifier,
+        colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = .78f)),
+        shape = RoundedCornerShape(10.dp)
+    ) {
+        Column(Modifier.fillMaxWidth().padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(meter.name, color = panel.color, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            Text("Última: ${meter.previous}", fontSize = 11.sp, color = Color.DarkGray)
+            OutlinedTextField(
+                value = meter.current,
+                onValueChange = onCurrentChange,
+                label = { Text("Atual") },
+                placeholder = { Text("Leitura") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true
+            )
+            Text("Dif.: ${fmt.format(diff)}", color = panel.color, fontWeight = FontWeight.SemiBold,
+                fontSize = 12.sp)
+        }
     }
 }
 
